@@ -192,7 +192,10 @@ CLASS zcl_bc_mail_facade DEFINITION
 ENDCLASS.
 
 
-CLASS zcl_bc_mail_facade IMPLEMENTATION.
+
+CLASS ZCL_BC_MAIL_FACADE IMPLEMENTATION.
+
+
   METHOD cleanse_email_address.
     " Hazırlık """"""""""""""""""""""""""""""""""""""""""""""""""""""
 
@@ -218,6 +221,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
     ENDWHILE.
   ENDMETHOD.
 
+
   METHOD conv_symsg_to_body.
     DATA ls_symsg TYPE symsg.
 
@@ -242,17 +246,19 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
             INTO   <lv_body>.
   ENDMETHOD.
 
+
   METHOD get_email_of_user.
     SELECT SINGLE smtp_addr FROM adr6
            WHERE addrnumber = ( SELECT addrnumber FROM usr21 WHERE bname = @iv_uname )
              AND persnumber = ( SELECT persnumber FROM usr21 WHERE bname = @iv_uname )
-           INTO @rv_email ##WARN_OK.                         "#EC CI_NOORDER
+           INTO @rv_email ##WARN_OK.                    "#EC CI_NOORDER
 
     IF rv_email IS INITIAL AND iv_check = abap_true.
       RAISE EXCEPTION NEW zcx_bc_user_master_data( textid = zcx_bc_user_master_data=>email_missing
                                                    uname  = iv_uname ).
     ENDIF.
   ENDMETHOD.
+
 
   METHOD get_excel_columns_of_fcat.
     """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
@@ -262,6 +268,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
     rt_col = zcl_bc_mail_excel_attachment=>get_excel_columns_of_fcat( it_fcat ).
   ENDMETHOD.
 
+
   METHOD get_excel_columns_of_table.
     """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
     " Aslında bu yordamın burada işi yok. Ancak, çok fazla yerde
@@ -270,19 +277,21 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
     rt_col = zcl_bc_mail_excel_attachment=>get_excel_columns_of_table( iv_tabname ).
   ENDMETHOD.
 
+
   METHOD get_user_of_email.
     SELECT SINGLE u~bname INTO rv_bname
            FROM usr21           AS u
                 INNER JOIN adr6 AS a
                   ON  a~persnumber = u~persnumber
                   AND a~addrnumber = u~addrnumber
-           WHERE smtp_addr = iv_smtp ##WARN_OK.              "#EC CI_NOORDER
+           WHERE smtp_addr = iv_smtp ##WARN_OK.         "#EC CI_NOORDER
 
     IF rv_bname IS INITIAL.
       RAISE EXCEPTION NEW zcx_bc_user_master_data( textid = zcx_bc_user_master_data=>user_email_nomatch
                                                    email  = iv_smtp ).
     ENDIF.
   ENDMETHOD.
+
 
   METHOD send_email.
     TRY.
@@ -291,26 +300,28 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
           ##FM_SUBRC_OK
           CALL FUNCTION 'ZBCF_SEND_EMAIL'
             STARTING NEW TASK 'ZBCF_SEND_EMAIL'
-            EXPORTING  from             = iv_from
-                       to               = it_to
-                       cc               = it_cc
-                       rlist            = it_rlist
-                       dlist            = it_dlist
-                       dlist_cc         = it_dlist_cc
-                       subject          = iv_subject
-                       tolerate_no_addr = iv_tolerate_no_addr
-                       body             = it_body
-                       body_html        = it_body_html
-                       att_bin          = it_att_bin
-                       att_txt          = it_att_txt
-                       att_spool        = it_att_spool
-                       requested_status = iv_requested_status
-                       commit           = iv_commit
-                       long_subject     = iv_long_subject
-                       sensitivity      = iv_sensitivity
-                       sender           = iv_sender
-            EXCEPTIONS send_email_error = 1
-                       OTHERS           = 2.
+            EXPORTING
+              from             = iv_from
+              to               = it_to
+              cc               = it_cc
+              rlist            = it_rlist
+              dlist            = it_dlist
+              dlist_cc         = it_dlist_cc
+              subject          = iv_subject
+              tolerate_no_addr = iv_tolerate_no_addr
+              body             = it_body
+              body_html        = it_body_html
+              att_bin          = it_att_bin
+              att_txt          = it_att_txt
+              att_spool        = it_att_spool
+              requested_status = iv_requested_status
+              commit           = iv_commit
+              long_subject     = iv_long_subject
+              sensitivity      = iv_sensitivity
+              sender           = iv_sender
+            EXCEPTIONS
+              send_email_error = 1
+              OTHERS           = 2.
 
           zcx_bc_function_subrc=>raise_if_sysubrc_not_initial( 'ZBCF_SEND_EMAIL' ).
           RETURN.
@@ -499,6 +510,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
     ENDTRY.
   ENDMETHOD.
 
+
   METHOD send_email_with_sap_link.
     CHECK    it_to    IS NOT INITIAL
           OR it_cc    IS NOT INITIAL
@@ -539,6 +551,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
                 iv_async            = iv_async ).
   ENDMETHOD.
 
+
   METHOD send_excel_tables_email.
     DATA lt_bin_att TYPE tt_attachment_bin.
 
@@ -573,6 +586,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
     ENDTRY.
   ENDMETHOD.
 
+
   METHOD send_excel_table_email.
     DATA(excel_attachment) =
       VALUE tt_excel_attachment( ( itab_ref        = REF #( t_data )
@@ -590,6 +604,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
                              it_excel_att    = excel_attachment
                              iv_commit       = iv_commit ).
   ENDMETHOD.
+
 
   METHOD send_html_table_email.
     TYPES:
@@ -676,19 +691,22 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
         IF t_body IS INITIAL.
           " Mail body text / SO10
           CALL FUNCTION 'READ_TEXT'
-            EXPORTING  id                      = 'ST'
-                       language                = sy-langu
-                       name                    = iv_so10_object
-                       object                  = 'TEXT'
-            TABLES     lines                   = lt_lines
-            EXCEPTIONS id                      = 1
-                       language                = 2
-                       name                    = 3
-                       not_found               = 4
-                       object                  = 5
-                       reference_check         = 6
-                       wrong_access_to_archive = 7
-                       OTHERS                  = 8.
+            EXPORTING
+              id                      = 'ST'
+              language                = sy-langu
+              name                    = iv_so10_object
+              object                  = 'TEXT'
+            TABLES
+              lines                   = lt_lines
+            EXCEPTIONS
+              id                      = 1
+              language                = 2
+              name                    = 3
+              not_found               = 4
+              object                  = 5
+              reference_check         = 6
+              wrong_access_to_archive = 7
+              OTHERS                  = 8.
 
           IF sy-subrc = 0.
             LOOP AT lt_lines ASSIGNING FIELD-SYMBOL(<s_lines>).
@@ -822,15 +840,18 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
             CLEAR lt_dli.
 
             CALL FUNCTION 'SO_DLI_READ_API1'
-              EXPORTING  dli_name                   = lv_dli_name
-                         dli_id                     = lv_dli_id
-                         shared_dli                 = abap_true
-              TABLES     dli_entries                = lt_dli
-              EXCEPTIONS dli_not_exist              = 1
-                         operation_no_authorization = 2
-                         parameter_error            = 3
-                         x_error                    = 4
-                         OTHERS                     = 5.
+              EXPORTING
+                dli_name                   = lv_dli_name
+                dli_id                     = lv_dli_id
+                shared_dli                 = abap_true
+              TABLES
+                dli_entries                = lt_dli
+              EXCEPTIONS
+                dli_not_exist              = 1
+                operation_no_authorization = 2
+                parameter_error            = 3
+                x_error                    = 4
+                OTHERS                     = 5.
 
             IF sy-subrc <> 0.
               MESSAGE ID sy-msgid TYPE 'I' NUMBER sy-msgno
@@ -867,22 +888,26 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
 
         " Send mail
         CALL FUNCTION 'SO_DOCUMENT_SEND_API1'
-          EXPORTING  document_data              = ls_doc_chng
-                     put_in_outbox              = 'X'
-                     commit_work                = 'X'
-          IMPORTING  sent_to_all                = lv_sent_all
-          TABLES     packing_list               = lt_objpack
-                     object_header              = lt_objhead
-                     contents_txt               = lt_objtxt
-                     receivers                  = lt_reclist
-          EXCEPTIONS too_many_receivers         = 1
-                     document_not_sent          = 2
-                     document_type_not_exist    = 3
-                     operation_no_authorization = 4
-                     parameter_error            = 5
-                     x_error                    = 6
-                     enqueue_error              = 7
-                     OTHERS                     = 8.
+          EXPORTING
+            document_data              = ls_doc_chng
+            put_in_outbox              = 'X'
+            commit_work                = 'X'
+          IMPORTING
+            sent_to_all                = lv_sent_all
+          TABLES
+            packing_list               = lt_objpack
+            object_header              = lt_objhead
+            contents_txt               = lt_objtxt
+            receivers                  = lt_reclist
+          EXCEPTIONS
+            too_many_receivers         = 1
+            document_not_sent          = 2
+            document_type_not_exist    = 3
+            operation_no_authorization = 4
+            parameter_error            = 5
+            x_error                    = 6
+            enqueue_error              = 7
+            OTHERS                     = 8.
 
         IF sy-subrc = 0.
           cl_os_transaction_end_notifier=>raise_commit_requested( ).
@@ -898,6 +923,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
                                               textid   = zcx_bc_mail_send=>cant_send ).
     ENDTRY.
   ENDMETHOD.
+
 
   METHOD send_html_table_email_with_str.
     TRY.
@@ -946,6 +972,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
     ENDTRY.
   ENDMETHOD.
 
+
   METHOD send_symsg_as_email.
     send_email( it_body    = conv_symsg_to_body( is_symsg )
                 it_to      = it_to
@@ -953,6 +980,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
                 iv_from    = iv_from
                 iv_subject = iv_subject ).
   ENDMETHOD.
+
 
   METHOD validate_email_address.
     """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
@@ -969,6 +997,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+
   METHOD get_alt_domain_email_addresses.
     TRY.
         DATA(email_adr_set_factory) = CAST zif_bc_email_adr_set_factory( zcl_bc_email_adrs_fct_alt_dom=>get_instance( ) ).
@@ -979,6 +1008,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
         result = VALUE #( ( email_address ) ).
     ENDTRY.
   ENDMETHOD.
+
 
   METHOD get_html_columns.
     DATA(table_obj)    = ycl_addict_table=>get_instance( tabname ).
@@ -993,6 +1023,7 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
              TO columns.
     ENDLOOP.
   ENDMETHOD.
+
 
   METHOD send_html_table_email_new.
     TYPES:
@@ -1079,19 +1110,22 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
         IF t_body IS INITIAL.
           " Mail body text / SO10
           CALL FUNCTION 'READ_TEXT'
-            EXPORTING  id                      = 'ST'
-                       language                = sy-langu
-                       name                    = iv_so10_object
-                       object                  = 'TEXT'
-            TABLES     lines                   = lt_lines
-            EXCEPTIONS id                      = 1
-                       language                = 2
-                       name                    = 3
-                       not_found               = 4
-                       object                  = 5
-                       reference_check         = 6
-                       wrong_access_to_archive = 7
-                       OTHERS                  = 8.
+            EXPORTING
+              id                      = 'ST'
+              language                = sy-langu
+              name                    = iv_so10_object
+              object                  = 'TEXT'
+            TABLES
+              lines                   = lt_lines
+            EXCEPTIONS
+              id                      = 1
+              language                = 2
+              name                    = 3
+              not_found               = 4
+              object                  = 5
+              reference_check         = 6
+              wrong_access_to_archive = 7
+              OTHERS                  = 8.
 
           IF sy-subrc = 0.
             LOOP AT lt_lines ASSIGNING FIELD-SYMBOL(<s_lines>).
@@ -1244,15 +1278,18 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
             CLEAR lt_dli.
 
             CALL FUNCTION 'SO_DLI_READ_API1'
-              EXPORTING  dli_name                   = lv_dli_name
-                         dli_id                     = lv_dli_id
-                         shared_dli                 = abap_true
-              TABLES     dli_entries                = lt_dli
-              EXCEPTIONS dli_not_exist              = 1
-                         operation_no_authorization = 2
-                         parameter_error            = 3
-                         x_error                    = 4
-                         OTHERS                     = 5.
+              EXPORTING
+                dli_name                   = lv_dli_name
+                dli_id                     = lv_dli_id
+                shared_dli                 = abap_true
+              TABLES
+                dli_entries                = lt_dli
+              EXCEPTIONS
+                dli_not_exist              = 1
+                operation_no_authorization = 2
+                parameter_error            = 3
+                x_error                    = 4
+                OTHERS                     = 5.
 
             IF sy-subrc <> 0.
               MESSAGE ID sy-msgid TYPE 'I' NUMBER sy-msgno
@@ -1289,22 +1326,26 @@ CLASS zcl_bc_mail_facade IMPLEMENTATION.
 
         " Send mail
         CALL FUNCTION 'SO_DOCUMENT_SEND_API1'
-          EXPORTING  document_data              = ls_doc_chng
-                     put_in_outbox              = 'X'
-                     commit_work                = 'X'
-          IMPORTING  sent_to_all                = lv_sent_all
-          TABLES     packing_list               = lt_objpack
-                     object_header              = lt_objhead
-                     contents_txt               = lt_objtxt
-                     receivers                  = lt_reclist
-          EXCEPTIONS too_many_receivers         = 1
-                     document_not_sent          = 2
-                     document_type_not_exist    = 3
-                     operation_no_authorization = 4
-                     parameter_error            = 5
-                     x_error                    = 6
-                     enqueue_error              = 7
-                     OTHERS                     = 8.
+          EXPORTING
+            document_data              = ls_doc_chng
+            put_in_outbox              = 'X'
+            commit_work                = 'X'
+          IMPORTING
+            sent_to_all                = lv_sent_all
+          TABLES
+            packing_list               = lt_objpack
+            object_header              = lt_objhead
+            contents_txt               = lt_objtxt
+            receivers                  = lt_reclist
+          EXCEPTIONS
+            too_many_receivers         = 1
+            document_not_sent          = 2
+            document_type_not_exist    = 3
+            operation_no_authorization = 4
+            parameter_error            = 5
+            x_error                    = 6
+            enqueue_error              = 7
+            OTHERS                     = 8.
 
         IF sy-subrc = 0.
           cl_os_transaction_end_notifier=>raise_commit_requested( ).

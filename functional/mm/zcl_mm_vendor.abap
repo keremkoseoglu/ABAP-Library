@@ -1,11 +1,10 @@
 CLASS zcl_mm_vendor DEFINITION
-  PUBLIC
-  FINAL
+  PUBLIC FINAL
   CREATE PRIVATE.
 
   PUBLIC SECTION.
-    CONSTANTS: c_fnam_company TYPE fieldname VALUE 'BUKRS',
-               c_fnam_vendor  TYPE fieldname VALUE 'LIFNR'.
+    CONSTANTS c_fnam_company TYPE fieldname VALUE 'BUKRS' ##NO_TEXT.
+    CONSTANTS c_fnam_vendor  TYPE fieldname VALUE 'LIFNR' ##NO_TEXT.
 
     DATA gs_def TYPE lfa1.
 
@@ -50,7 +49,8 @@ CLASS zcl_mm_vendor DEFINITION
       IMPORTING iv_lifnr        TYPE lifnr
       RETURNING VALUE(rv_name1) TYPE lfa1-name1.
 
-    METHODS get_adrc RETURNING VALUE(rs_adrc) TYPE adrc.
+    METHODS get_adrc
+      RETURNING VALUE(rs_adrc) TYPE adrc.
 
     METHODS get_company_code_data
       IMPORTING iv_bukrs     TYPE bukrs
@@ -59,7 +59,13 @@ CLASS zcl_mm_vendor DEFINITION
 
     METHODS get_supplier_emails
       IMPORTING werks         TYPE werks_d OPTIONAL
-      RETURNING VALUE(result) TYPE zbctt_rec_list.
+                bukrs         TYPE bukrs   OPTIONAL
+      RETURNING VALUE(result) TYPE zbctt_rec_list
+      RAISING   zcx_mm_company.
+
+    CLASS-METHODS is_person
+      IMPORTING lifnr         TYPE lifnr
+      RETURNING VALUE(return) TYPE abap_bool.
 
   PRIVATE SECTION.
     TYPES: BEGIN OF t_company_code_data,
@@ -71,8 +77,7 @@ CLASS zcl_mm_vendor DEFINITION
            tt_company_code_data TYPE HASHED TABLE OF t_company_code_data
                                   WITH UNIQUE KEY primary_key COMPONENTS bukrs,
 
-           tt_def_acc_grp_val
-                                  TYPE HASHED TABLE OF zfit_xk_dzahls
+           tt_def_acc_grp_val   TYPE HASHED TABLE OF zfit_xk_dzahls
                                   WITH UNIQUE KEY primary_key COMPONENTS bukrs ktokk,
 
            BEGIN OF t_lazy_flg,
@@ -92,16 +97,14 @@ CLASS zcl_mm_vendor DEFINITION
              lifnr TYPE lfa1-lifnr,
            END OF t_lfa1_key,
 
-           tt_lfa1_key TYPE STANDARD TABLE OF t_lfa1_key
-                       WITH DEFAULT KEY,
+           tt_lfa1_key TYPE STANDARD TABLE OF t_lfa1_key WITH DEFAULT KEY,
 
            BEGIN OF t_lfb1_key,
              bukrs TYPE lfb1-bukrs,
              lifnr TYPE lfb1-lifnr,
            END OF t_lfb1_key,
 
-           tt_lfb1_key TYPE STANDARD TABLE OF t_lfb1_key
-                       WITH DEFAULT KEY,
+           tt_lfb1_key TYPE STANDARD TABLE OF t_lfb1_key WITH DEFAULT KEY,
 
            BEGIN OF t_mt,
              lifnr TYPE lifnr,
@@ -147,6 +150,8 @@ ENDCLASS.
 
 CLASS zcl_mm_vendor IMPLEMENTATION.
   METHOD cache_itab_with_adrc_data.
+    " TODO: parameter IV_FNAM_COMPANY is never used (ABAP cleaner)
+
     DATA: lv_append_a TYPE abap_bool,
           lv_append_b TYPE abap_bool,
           lt_lfa1_key TYPE tt_lfa1_key,
@@ -166,11 +171,10 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
       ASSIGN COMPONENT iv_fnam_vendor OF STRUCTURE <ls_itab> TO <lv_lifnr>.
 
       IF <lv_lifnr> IS NOT ASSIGNED.
-        RAISE EXCEPTION TYPE zcx_bc_method_parameter
-          EXPORTING textid      = zcx_bc_method_parameter=>param_value_invalid
-                    class_name  = c_clsname_me
-                    method_name = c_meth_ciwccd
-                    param_name  = |{ iv_fnam_vendor }|.
+        RAISE EXCEPTION NEW zcx_bc_method_parameter( textid      = zcx_bc_method_parameter=>param_value_invalid
+                                                     class_name  = c_clsname_me
+                                                     method_name = c_meth_ciwccd
+                                                     param_name  = |{ iv_fnam_vendor }| ).
       ENDIF.
 
       CLEAR: lv_append_a,
@@ -207,11 +211,12 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
 
       SELECT lfa1~lifnr, adrc~*
              FROM lfa1
-                  INNER JOIN adrc ON adrc~addrnumber = lfa1~adrnr
+                  INNER JOIN adrc
+                    ON adrc~addrnumber = lfa1~adrnr
              FOR ALL ENTRIES IN @lt_adrc_key
-             WHERE lfa1~lifnr     = @lt_adrc_key-lifnr AND
-                   adrc~date_from <= @sy-datum AND
-                   adrc~date_to   >= @sy-datum
+             WHERE lfa1~lifnr      = @lt_adrc_key-lifnr
+               AND adrc~date_from <= @sy-datum
+               AND adrc~date_to   >= @sy-datum
              INTO TABLE @DATA(lt_adrc).
 
       LOOP AT lt_adrc ASSIGNING FIELD-SYMBOL(<ls_adrc>).
@@ -250,11 +255,10 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
       IF    <lv_lifnr> IS NOT ASSIGNED
          OR <lv_bukrs> IS NOT ASSIGNED.
 
-        RAISE EXCEPTION TYPE zcx_bc_method_parameter
-          EXPORTING textid      = zcx_bc_method_parameter=>param_value_invalid
-                    class_name  = c_clsname_me
-                    method_name = c_meth_ciwccd
-                    param_name  = |{ iv_fnam_company } { iv_fnam_vendor }|.
+        RAISE EXCEPTION NEW zcx_bc_method_parameter( textid      = zcx_bc_method_parameter=>param_value_invalid
+                                                     class_name  = c_clsname_me
+                                                     method_name = c_meth_ciwccd
+                                                     param_name  = |{ iv_fnam_company } { iv_fnam_vendor }| ).
       ENDIF.
 
       CLEAR: lv_append_a,
@@ -294,10 +298,10 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
 
     IF lt_lfb1_key IS NOT INITIAL.
       SELECT * FROM lfb1
-               FOR ALL ENTRIES IN @lt_lfb1_key
-               WHERE lifnr = @lt_lfb1_key-lifnr AND
-                     bukrs = @lt_lfb1_key-bukrs
-               INTO TABLE @DATA(lt_lfb1).
+             FOR ALL ENTRIES IN @lt_lfb1_key
+             WHERE lifnr = @lt_lfb1_key-lifnr
+               AND bukrs = @lt_lfb1_key-bukrs
+             INTO TABLE @DATA(lt_lfb1).
 
       LOOP AT lt_lfb1 ASSIGNING FIELD-SYMBOL(<ls_lfb1>).
         ASSIGN gt_mt[ KEY primary_key COMPONENTS lifnr = <ls_lfb1>-lifnr ]
@@ -326,14 +330,13 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
     ENDIF.
 
     SELECT SINGLE * INTO @gs_def
-      FROM lfa1
-      WHERE lifnr = @iv_lifnr.
+           FROM lfa1
+           WHERE lifnr = @iv_lifnr.
 
     IF sy-subrc <> 0.
-      RAISE EXCEPTION TYPE zcx_bc_table_content
-        EXPORTING textid   = zcx_bc_table_content=>entry_missing
-                  objectid = CONV #( iv_lifnr )
-                  tabname  = c_tabname_def.
+      RAISE EXCEPTION NEW zcx_bc_table_content( textid   = zcx_bc_table_content=>entry_missing
+                                                objectid = CONV #( iv_lifnr )
+                                                tabname  = c_tabname_def ).
     ENDIF.
   ENDMETHOD.
 
@@ -341,9 +344,9 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
     CHECK it_lfa1_key IS NOT INITIAL.
 
     SELECT * FROM lfa1
-             FOR ALL ENTRIES IN @it_lfa1_key
-             WHERE lifnr = @it_lfa1_key-lifnr
-             INTO TABLE @DATA(lt_lfa1).
+           FOR ALL ENTRIES IN @it_lfa1_key
+           WHERE lifnr = @it_lfa1_key-lifnr
+           INTO TABLE @DATA(lt_lfa1).
 
     LOOP AT lt_lfa1 ASSIGNING FIELD-SYMBOL(<ls_lfa1>).
       TRY.
@@ -365,7 +368,8 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
       DATA(new_multiton) = VALUE tax_multiton_dict( stcd2 = stcd2 ).
 
       SELECT lifnr FROM lfa1
-             WHERE stcd2 = @new_multiton-stcd2 ORDER BY PRIMARY KEY
+             WHERE stcd2 = @new_multiton-stcd2
+             ORDER BY PRIMARY KEY
              INTO @DATA(lifnr)
              UP TO 1 ROWS.
       ENDSELECT.
@@ -397,9 +401,9 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
     IF gs_lazy-flg-adrc = abap_false.
       ##WARN_OK
       SELECT SINGLE * FROM adrc
-             WHERE addrnumber = @gs_def-adrnr AND
-                   date_from  <= @sy-datum AND
-                   date_to    >= @sy-datum
+             WHERE addrnumber  = @gs_def-adrnr
+               AND date_from  <= @sy-datum
+               AND date_to    >= @sy-datum
              INTO @gs_lazy-val-adrc. "#EC CI_NOORDER
 
       gs_lazy-flg-adrc = abap_true.
@@ -416,8 +420,8 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
       DATA(ls_cc) = VALUE t_company_code_data( bukrs = iv_bukrs ).
 
       SELECT SINGLE * FROM lfb1
-             WHERE lifnr = @gs_def-lifnr AND
-                   bukrs = @ls_cc-bukrs
+             WHERE lifnr = @gs_def-lifnr
+               AND bukrs = @ls_cc-bukrs
              INTO @ls_cc-lfb1.
 
       IF sy-subrc <> 0.
@@ -438,30 +442,39 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD get_supplier_emails.
-    SELECT businesspartner UP TO 1 ROWS
-           FROM i_businesspartnersupplier
+    SELECT BusinessPartner
+           UP TO 1 ROWS
+           FROM I_BusinessPartnerSupplier
            INTO @DATA(businesspartner)
-           WHERE supplier = @gs_def-lifnr
+           WHERE Supplier = @gs_def-lifnr
            ORDER BY PRIMARY KEY.
     ENDSELECT.
 
     CHECK sy-subrc = 0.
 
-    DATA(abtnr_rng) = COND zbctt_abtnr_range( WHEN werks IS SUPPLIED
-                                              THEN VALUE #( ( sign   = ycl_addict_toolkit=>sign-include
-                                                              option = ycl_addict_toolkit=>option-eq
-                                                              low    = werks ) )
-                                              ELSE VALUE #( ) ).
+    DATA(abtnr_rng) = COND zbctt_abtnr_range( WHEN werks IS SUPPLIED THEN
+                                                VALUE #( ( sign   = ycl_addict_toolkit=>sign-include
+                                                           option = ycl_addict_toolkit=>option-eq
+                                                           low    = werks ) )
+
+                                              WHEN bukrs IS SUPPLIED THEN
+                                                VALUE #(
+                                                    ( sign   = ycl_addict_toolkit=>sign-include
+                                                      option = ycl_addict_toolkit=>option-eq
+                                                      low    = zcl_mm_company=>get_instance( bukrs )->get_department( ) ) )
+
+                                              ELSE
+                                                VALUE #( ) ).
 
     SELECT DISTINCT smtp_address AS smtpadr
            INTO CORRESPONDING FIELDS OF TABLE @result
            FROM but051
-           WHERE partner1       = @businesspartner AND
-                 abtnr         IN @abtnr_rng       AND
-                 smtp_address  <> @space           AND
-                 ( NOT EXISTS ( SELECT mandt FROM zmmt_depar "#EC CI_BUFFSUBQ
-                                WHERE  abtnr          = but051~abtnr AND
-                                       no_vendor_mail = @abap_true ) ).
+           WHERE partner1      = @businesspartner
+             AND abtnr        IN @abtnr_rng
+             AND smtp_address <> @space
+             AND ( NOT EXISTS ( SELECT mandt FROM zmmt_depar "#EC CI_BUFFSUBQ
+                                       WHERE abtnr          = but051~abtnr
+                                         AND no_vendor_mail = @abap_true ) ).
 
     SORT result BY smtpadr.
     DELETE ADJACENT DUPLICATES FROM result COMPARING smtpadr.
@@ -484,11 +497,10 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
       ASSIGN COMPONENT iv_fnam_vendor OF STRUCTURE <ls_itab> TO <lv_lifnr>.
 
       IF <lv_lifnr> IS NOT ASSIGNED.
-        RAISE EXCEPTION TYPE zcx_bc_method_parameter
-          EXPORTING textid      = zcx_bc_method_parameter=>param_value_invalid
-                    class_name  = c_clsname_me
-                    method_name = c_meth_cim
-                    param_name  = CONV #( iv_fnam_vendor ).
+        RAISE EXCEPTION NEW zcx_bc_method_parameter( textid      = zcx_bc_method_parameter=>param_value_invalid
+                                                     class_name  = c_clsname_me
+                                                     method_name = c_meth_cim
+                                                     param_name  = CONV #( iv_fnam_vendor ) ).
       ENDIF.
 
       CHECK NOT line_exists( gt_mt[ KEY primary_key
@@ -545,11 +557,18 @@ CLASS zcl_mm_vendor IMPLEMENTATION.
                                                 ktokk = iv_ktokk ].
 
       CATCH cx_sy_itab_line_not_found INTO DATA(lo_silnf).
-        RAISE EXCEPTION TYPE zcx_bc_table_content
-          EXPORTING textid   = zcx_bc_table_content=>entry_missing
-                    previous = lo_silnf
-                    objectid = |{ iv_bukrs } { iv_ktokk }|
-                    tabname  = c_tabname_def_pay_block.
+        RAISE EXCEPTION NEW zcx_bc_table_content( textid   = zcx_bc_table_content=>entry_missing
+                                                  previous = lo_silnf
+                                                  objectid = |{ iv_bukrs } { iv_ktokk }|
+                                                  tabname  = c_tabname_def_pay_block ).
     ENDTRY.
+  ENDMETHOD.
+
+  METHOD is_person.
+    IF get_lfa1( lifnr )-ktokk = 'PERS'.
+      return = abap_true.
+    ELSE.
+      return = abap_false.
+    ENDIF.
   ENDMETHOD.
 ENDCLASS.

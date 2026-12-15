@@ -30,14 +30,15 @@ CLASS zcl_bc_date_interval DEFINITION
            END OF mt_dict,
 
            mt_set TYPE HASHED TABLE OF mt_dict
-           WITH UNIQUE KEY primary_key COMPONENTS begda endda.
+                  WITH UNIQUE KEY primary_key COMPONENTS begda endda.
 
     CLASS-DATA mts TYPE mt_set.
 
-    DATA: begda TYPE begda,
-          endda TYPE endda,
-          fmfd  TYPE datum,
-          lmld  TYPE datum.
+    DATA: begda          TYPE begda,
+          endda          TYPE endda,
+          fmfd_cache     TYPE datum,
+          lmld_cache     TYPE datum,
+          date_rng_cache TYPE date_t_range.
 
     METHODS constructor
       IMPORTING begda TYPE begda
@@ -98,12 +99,45 @@ CLASS zcl_bc_date_interval IMPLEMENTATION.
                            endda = date ).
   ENDMETHOD.
 
-  METHOD zif_bc_date_interval~get_first_date.
-    result = me->begda.
+  METHOD zif_bc_date_interval~get_first_month_first_day.
+    IF me->fmfd_cache IS INITIAL.
+      me->fmfd_cache = |{ me->begda+0(6) }01|.
+    ENDIF.
+
+    result = me->fmfd_cache.
   ENDMETHOD.
 
-  METHOD zif_bc_date_interval~get_last_date.
-    result = me->endda.
+  METHOD zif_bc_date_interval~get_last_month_last_day.
+    IF me->lmld_cache IS INITIAL.
+      TRY.
+          ##FM_SUBRC_OK
+          CALL FUNCTION 'LAST_DAY_OF_MONTHS'
+            EXPORTING  day_in            = me->endda
+            IMPORTING  last_day_of_month = me->lmld_cache
+            EXCEPTIONS day_in_no_date    = 1
+                       OTHERS            = 2.
+
+          ycx_addict_function_subrc=>raise_if_sysubrc_not_initial( 'LAST_DAY_OF_MONTHS' ).
+
+        CATCH cx_root INTO DATA(func_error).
+          RAISE EXCEPTION NEW zcx_bc_date_interval( textid   = zcx_bc_date_interval=>cant_find_date_period_last_day
+                                                    previous = func_error
+                                                    endda    = me->endda ).
+      ENDTRY.
+    ENDIF.
+
+    result = me->lmld_cache.
+  ENDMETHOD.
+
+  METHOD zif_bc_date_interval~get_date_range.
+    IF me->date_rng_cache IS INITIAL.
+      me->date_rng_cache = VALUE #( ( sign   = ycl_addict_toolkit=>sign-include
+                                      option = ycl_addict_toolkit=>option-bt
+                                      low    = me->begda
+                                      high   = me->endda ) ).
+    ENDIF.
+
+    result = me->date_rng_cache.
   ENDMETHOD.
 
   METHOD constructor.
@@ -121,33 +155,26 @@ CLASS zcl_bc_date_interval IMPLEMENTATION.
     me->endda = endda.
   ENDMETHOD.
 
-  METHOD zif_bc_date_interval~get_first_month_first_day.
-    IF me->fmfd IS INITIAL.
-      me->fmfd = |{ me->begda+0(6) }01|.
-    ENDIF.
-
-    result = me->fmfd.
+  METHOD zif_bc_date_interval~get_first_date.
+    result = me->begda.
   ENDMETHOD.
 
-  METHOD zif_bc_date_interval~get_last_month_last_day.
-    IF me->lmld IS INITIAL.
-      TRY.
-          ##FM_SUBRC_OK
-          CALL FUNCTION 'LAST_DAY_OF_MONTHS'
-            EXPORTING  day_in            = me->endda
-            IMPORTING  last_day_of_month = me->lmld
-            EXCEPTIONS day_in_no_date    = 1
-                       OTHERS            = 2.
+  METHOD zif_bc_date_interval~get_last_date.
+    result = me->endda.
+  ENDMETHOD.
 
-          ycx_addict_function_subrc=>raise_if_sysubrc_not_initial( 'LAST_DAY_OF_MONTHS' ).
+  METHOD zif_bc_date_interval~get_start_period.
+    result = |{ me->begda+0(4) }0{ me->begda+4(2) }|.
+  ENDMETHOD.
 
-        CATCH cx_root INTO DATA(func_error).
-          RAISE EXCEPTION NEW zcx_bc_date( textid   = zcx_bc_date=>cant_find_period_last_day
-                                           previous = func_error
-                                           datum    = me->endda ).
-      ENDTRY.
-    ENDIF.
+  METHOD zif_bc_date_interval~is_multi_year.
+    result = xsdbool( me->begda+0(4) <> me->endda+0(4) ).
+  ENDMETHOD.
 
-    result = me->lmld.
+  METHOD zif_bc_date_interval~includes_year.
+    DATA(year1) = me->begda+0(4).
+    DATA(year2) = me->endda+0(4).
+
+    result = xsdbool( year1 <= gjahr AND year2 >= gjahr ).
   ENDMETHOD.
 ENDCLASS.

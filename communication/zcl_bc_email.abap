@@ -28,15 +28,20 @@ CLASS zcl_bc_email DEFINITION
 ENDCLASS.
 
 
-CLASS zcl_bc_email IMPLEMENTATION.
+
+CLASS ZCL_BC_EMAIL IMPLEMENTATION.
+
+
   METHOD attach_bin_files.
     APPEND LINES OF bin_files TO me->binary_attachments.
   ENDMETHOD.
+
 
   METHOD attach_bin_files_from_src.
     DATA(bin_files) = src->get_mail_att_bins( ).
     attach_bin_files( bin_files ).
   ENDMETHOD.
+
 
   METHOD send.
     TRY.
@@ -44,7 +49,9 @@ CLASS zcl_bc_email IMPLEMENTATION.
                                                              THEN VALUE #( FOR _to IN me->to_emails->rows
                                                                            ( smtpadr = _to  ) ) ).
 
-        DATA(cc_dist_lists) = VALUE zcl_bc_mail_facade=>tt_dlist( ( dname = me->cc_dist_list ) ).
+        IF me->cc_dist_list IS NOT INITIAL.
+          DATA(cc_dist_lists) = VALUE zcl_bc_mail_facade=>tt_dlist( ( dname = me->cc_dist_list ) ).
+        ENDIF.
 
         IF html_table IS INITIAL.
           zcl_bc_mail_facade=>send_email( it_to       = me->to_users
